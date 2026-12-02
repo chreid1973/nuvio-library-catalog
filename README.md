@@ -1,20 +1,46 @@
 # Nuvio Library Catalog by 3HPM
 
-**Your library. Your home screen.** · Public beta v0.2.0
+**Your library. Your home screen.** · v0.3.0 · Hosted private beta / self-hosted public beta
 
-[Official project website](https://library.3hpm.ca/) · [Create your own catalog](https://github.com/chreid1973/nuvio-library-catalog/generate)
+[Official project website](https://library.3hpm.ca/) · [Quick Install](https://library.3hpm.ca/quick-install.html) · [Self-Hosted Install](https://github.com/chreid1973/nuvio-library-catalog/generate)
 
-Turn your cloud-synced Nuvio library into six home screen catalogs, hosted on your own GitHub Pages site. No coding, Docker, Cloudflare Worker, paid server or extra tracking account required.
+Turn your cloud-synced Nuvio library into six home screen catalogs. Choose the hosted Quick Install service or independently deploy your own catalogs using GitHub Pages. Neither method requires Docker, coding or an extra tracking account.
 
 | Catalog | Default order |
 | --- | --- |
-| My Movies / My Series | Alphabetical A–Z |
+| My Movies / My Series | Alphabetical A–Z, ignoring leading The, A and An |
 | Recently Added Movies / Series | Newest additions first (up to 100 each) |
 | Random Movies / Series | Shuffled each successful sync |
 
+## Choose your installation method
+
+| Feature | Quick Install (hosted) | Self-Hosted (GitHub Pages) |
+| --- | --- | --- |
+| Availability | Invitation-only beta | Open to everyone |
+| GitHub account | Not required | Required |
+| Refresh | On demand, five-minute Worker cache | Hourly, best effort |
+| Catalog selection | Choose individual catalogs | All six |
+| Profile selection | 1–6 | 1–6 |
+| Library visibility | Anyone with secret manifest URL | Public |
+| Authentication | Encrypted session tokens held by 3HPM | Credentials in your own GitHub Actions secrets |
+
+Both methods have been installed successfully on Nuvio Mobile and Android TV. The latest source ignores leading English articles when sorting titles; existing self-hosted copies need the updated script.
+
+## Quick Install (hosted private beta)
+
+Open the [configuration wizard](https://library.3hpm.ca/quick-install.html). Enter your private invitation code and Nuvio email/password, select your profile, sorting and catalogs, and accept the hosted-session disclosure. Generate the manifest and copy its URL into Nuvio's add-on installer. Save the separate management key securely to delete your installation later. Do not share either value.
+
+The Worker refreshes your library on demand after its five-minute cache expires. Nuvio's own cloud sync and client caching may delay visible changes. Additions, removals and article-insensitive sorting have been demonstrated in live testing. No new manifest is needed for routine library changes.
+
+> **Hosted privacy:** Your password is forwarded over HTTPS through the 3HPM Worker to Nuvio for initial login and is not intentionally retained. Access and refresh tokens are encrypted at rest, but grant broader account access than library retrieval; the service operator controls the encryption key. Anyone with your secret manifest URL can read your catalogs. The hosted configuration page supports deletion with your management key. Deletion does not necessarily revoke upstream tokens or erase external caches. Inactive sessions are designed to expire after roughly 30 days without a successful library refresh. Automatic token renewal, deletion and abuse protection still require validation before public registration.
+
+For maintainers, see the [Worker deployment guide](worker/README.md). No Cloudflare account is required for hosted users.
+
+## Self-Hosted Install (GitHub Pages)
+
 Changes to your Nuvio library are picked up automatically every hour, subject to GitHub scheduling and Nuvio caching.
 
-## Before you start
+### Before you start (self-hosted)
 
 You need a free GitHub account and a Nuvio cloud account that supports email/password login. Social-only login is not supported.
 
@@ -64,7 +90,7 @@ On your installation page select **Copy manifest URL**. Paste it into Nuvio's ad
 
 Example manifest: `https://YOUR-USERNAME.github.io/nuvio-library-catalog/manifest.json`. Replace YOUR-USERNAME with your GitHub username (and the repository name if you chose a different one).
 
-## Optional preferences
+## Optional preferences (self-hosted)
 
 Use **Settings → Secrets and variables → Actions → Variables**.
 
@@ -75,7 +101,17 @@ Use **Settings → Secrets and variables → Actions → Variables**.
 
 Sorting affects only My Movies and My Series. Recently Added and Random catalogs keep their respective ordering. Existing repositories with an explicit sorting variable retain that preference.
 
+## Optional: organize with Nuvio Collections
+
+Create a Movies collection containing My Movies, Recently Added Movies and Random Movies, and a Series collection containing My Series, Recently Added Series and Random Series. This groups six catalog rows into two convenient library cards with tabbed navigation. BingeCat can optionally provide custom collection artwork and backgrounds. Neither Collections nor BingeCat is required for the add-on to work.
+
+See the [official website](https://library.3hpm.ca/) for the Collections demonstration.
+
 ## Troubleshooting
+
+**Hosted setup fails:** Confirm the invitation code and Nuvio email/password login. Use the stage-specific error message to report the issue, without sharing credentials, manifest URLs or management keys.
+
+**Hosted changes not showing:** Allow the five-minute Worker cache to expire and reopen Nuvio. Client caching and cloud synchronization can delay changes.
 
 **No workflow visible:** Enable Actions if prompted and confirm that the repository includes `.github/workflows/sync.yml`.
 
@@ -91,7 +127,7 @@ Sorting affects only My Movies and My Series. Recently Added and Random catalogs
 
 ## Beta limitations
 
-Live installation and poster rendering have been demonstrated in the maintainer's Nuvio app. Not every profile, ID format, device, pagination pattern or authentication method has been tested. This add-on provides catalogs only; your existing add-ons supply metadata and streams. Failed syncs do not replace the last successful site. Successful empty libraries publish empty rows. Removing a Pages deployment does not guarantee removal of external copies or caches.
+Live installation and poster rendering have been demonstrated on Mobile and Android TV. Hosted signup is invitation-only; token renewal, deletion and public abuse protection remain outstanding tests. Not every profile, ID format, device, pagination pattern or authentication method has been tested. This add-on provides catalogs only; your existing add-ons supply metadata and streams. For the GitHub Pages method, failed syncs do not replace the last successful site. Successful empty libraries publish empty rows. Removing a Pages deployment does not guarantee removal of external copies or caches.
 
 ## References and credits
 
