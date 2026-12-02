@@ -79,13 +79,20 @@ export class LibrarySession {
   async handle(req){
     const u=new URL(req.url),action=u.pathname;
     const instance=this.ctx.id.toString();
+    let stage='storage check';
     try{
       if(action==='/init'){
         if(await this.ctx.storage.get('state'))return json({error:'Already configured'},409);
+        stage='configuration';
         const b=await req.json(),p=prefs(b);
-        const s=session(await api('/auth/v1/token?grant_type=password',{email:b.email,password:b.password}));
-        await this.ctx.storage.put('state',{p,session:await seal(this.env,s,instance),manageHash:b.manageHash});
+        stage='encryption key validation';await key(this.env);
+        stage='Nuvio authentication';
+        const response=await api('/auth/v1/token?grant_type=password',{email:b.email,password:b.password});
+        stage='session response validation';const s=session(response);
+        stage='session encryption';const encrypted=await seal(this.env,s,instance);
+        stage='session storage';
         await this.ctx.storage.setAlarm(Date.now()+30*86400000);
+        await this.ctx.storage.put('state',{p,session:encrypted,manageHash:b.manageHash});
         return json({ok:true});
       }
       const state=await this.ctx.storage.get('state');
@@ -124,7 +131,7 @@ export class LibrarySession {
       const data=await open(this.env,cached.encrypted,instance);
       return json({metas:data[k].slice(skip,skip+100)});
     }catch(e){
-      if(action==='/init')return json({error:'Login or configuration failed. Check credentials and try again.'},e.status===400||e.status===401?401:502);
+      if(action==='/init')return json({error:'Setup failed at '+stage+(e instanceof ApiError?' (Nuvio HTTP '+e.status+')':'')+'. '+(stage==='encryption key validation'?'Check that SESSION_KEY is a Base64-encoded 32-byte key.':stage==='Nuvio authentication'?'Check login or upstream connectivity.':'Contact the beta operator.')},e.status===400||e.status===401?401:502);
       return json({error:'Library unavailable. Reconfigure if your session has expired.'},502);
     }
   }
