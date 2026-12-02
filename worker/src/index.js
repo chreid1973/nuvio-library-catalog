@@ -59,6 +59,8 @@ function prefs(body){
 function manifest(p,instance){
   return {id:'ca.3hpm.nuvio.hosted.'+instance.slice(0,24),version:'0.3.0',name:'Nuvio Library by 3HPM (Hosted)',description:'Personal Nuvio library catalogs.',resources:['catalog'],types:kinds,catalogs:kinds.flatMap(type=>ids.filter(id=>p.selected.includes(catalogKey(type,id))).map(id=>({type,id,name:(id==='library'?'My':id==='recent'?'Recently Added':'Random')+' '+(type==='movie'?'Movies':'Series'),extra:[{name:'skip',isRequired:false}]})))};
 }
+function titleKey(name){const full=name.trim();return full.replace(/^(?:the|an|a)\s+/i,'')||full;}
+function compareTitles(a,b){const opts={sensitivity:'base'};return titleKey(a.name).localeCompare(titleKey(b.name), 'en', opts)||a.name.localeCompare(b.name,'en',opts);}
 function makeCatalogs(rows,p){
   const seen=new Set(),items=[];
   rows.sort((a,b)=>String(b.added_at??'').localeCompare(String(a.added_at??''),undefined,{numeric:true}));
@@ -66,7 +68,7 @@ function makeCatalogs(rows,p){
   const result={};
   for(const k of kinds){
     const recent=items.filter(x=>x.type===k),main=[...recent],random=[...recent];
-    if(p.sort==='title')main.sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'}));
+    if(p.sort==='title')main.sort(compareTitles);
     if(p.sort==='oldest')main.reverse();
     if(p.sort==='release')main.sort((a,b)=>(b.releaseInfo||'').localeCompare(a.releaseInfo||''));
     for(let i=random.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[random[i],random[j]]=[random[j],random[i]];}
@@ -106,7 +108,7 @@ export class LibrarySession {
       const k=u.searchParams.get('key'),skip=Number(u.searchParams.get('skip')||0);
       if(!state.p.selected.includes(k)||!Number.isSafeInteger(skip)||skip<0)return json({error:'Invalid catalog'},400);
       let cached=this.memoryCache||await this.ctx.storage.get('cache');
-      if(!cached||Date.now()-cached.time>=CACHE_MS){
+      if(!cached||cached.sortVersion!==2||Date.now()-cached.time>=CACHE_MS){
         let s=await open(this.env,state.session,instance);
         const refresh=async()=>{s=session(await api('/auth/v1/token?grant_type=refresh_token',{refresh_token:s.refresh}));state.session=await seal(this.env,s,instance);await this.ctx.storage.put('state',state);};
         if(Date.now()>=s.expires)await refresh();
@@ -121,7 +123,7 @@ export class LibrarySession {
           if(offset===9500)throw new Error('Library exceeds beta limit');
         }
         const data=makeCatalogs(rows,state.p);
-        cached={time:Date.now(),encrypted:await seal(this.env,data,instance)};
+        cached={time:Date.now(),sortVersion:2,encrypted:await seal(this.env,data,instance)};
         // SQLite-backed Durable Object values have a size limit. Keep larger snapshots in memory only.
         this.memoryCache=cached;
         if(cached.encrypted.ct.length<120000)await this.ctx.storage.put('cache',cached);
