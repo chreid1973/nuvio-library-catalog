@@ -9,7 +9,7 @@ class TestCatalog(unittest.TestCase):
         rows += [rows[0], {'content_id':'tt12345','content_type':'series','name':'Series'}, {'content_id':'private:token','content_type':'movie','name':'Private'}]
         with tempfile.TemporaryDirectory() as d:
             with patch.dict('os.environ', {'CATALOG_SORT':'recent'}):
-                build(rows,d)
+                build(rows,d,repository='example/catalog')
             p=Path(d)
             read=lambda f:json.loads((p/f).read_text())
             self.assertEqual(len(read('manifest.json')['catalogs']),6)
@@ -37,9 +37,19 @@ class TestCatalog(unittest.TestCase):
             {'content_id':'tt4','content_type':'series','name':'A Show','added_at':1}
         ]
         with tempfile.TemporaryDirectory() as d, patch.dict('os.environ', {'CATALOG_SORT':''}):
-            build(rows,d)
+            build(rows,d,repository='example/catalog')
             for kind, first, newest in [('movie','tt2','tt1'),('series','tt4','tt3')]:
                 read=lambda name: json.loads((Path(d)/f'catalog/{kind}/{name}.json').read_text())['metas']
                 self.assertEqual(read('library')[0]['id'],first)
                 self.assertEqual(read('recent')[0]['id'],newest)
             self.assertIn('Copy manifest URL',(Path(d)/'index.html').read_text())
+
+    def test_official_and_template_homepages(self):
+        for repo, official in [('chreid1973/nuvio-library-catalog', True), ('another-user/nuvio-library-catalog', False)]:
+            with self.subTest(repo=repo), tempfile.TemporaryDirectory() as d:
+                build([], d, repository=repo)
+                p = Path(d)
+                self.assertEqual((p/'index.html').read_text(), (p/('about.html' if official else 'install.html')).read_text())
+                self.assertIn('Copy manifest URL', (p/'install.html').read_text())
+                self.assertIn('Create your own catalog', (p/'about.html').read_text())
+                self.assertEqual(len(json.loads((p/'manifest.json').read_text())['catalogs']), 6)
