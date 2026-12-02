@@ -26,7 +26,7 @@ You need a free GitHub account and a Nuvio cloud account that supports email/pas
 
 Sign in to GitHub and open the [source repository](https://github.com/chreid1973/nuvio-library-catalog). Choose **Use this template → Create a new repository** if available; otherwise choose **Fork → Create fork**. Name it `nuvio-library-catalog` and make it public. Do not download or upload a ZIP: copying the repository preserves all hidden workflow files.
 
-All remaining settings must be changed in **your copy**, not the original 3HPM repository.
+All remaining settings must be changed in **your copy**, not the original 3HPM repository. Public repositories are required for free GitHub Pages hosting; making your repository private does not make its published catalog private.
 
 ### 2. Add your Nuvio login
 
@@ -56,7 +56,7 @@ Open **Settings → Pages → Build and deployment → Source**. Select **GitHub
 
 Open the **Actions** tab. If GitHub asks you to enable workflows, do so. Select **Sync and deploy library → Run workflow → main → Run workflow**. On mobile, use the sidebar icon beside All workflows if necessary.
 
-Open the new run and check that both **build** and **deploy** finish successfully. The deployment link opens your personal installation page in your own repository. The official 3HPM repository instead opens the public project homepage; its installer is at /install.html. Alternatively, open Settings → Pages to find your site URL.
+Open the new run and check that both **build** and **deploy** finish successfully. The deployment link opens your personal installation page in your own repository. The official 3HPM repository publishes only the public project website, without any personal manifest or catalog data. Alternatively, open Settings → Pages to find your site URL.
 
 ### 6. Install in Nuvio
 
