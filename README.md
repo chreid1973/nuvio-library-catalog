@@ -2,6 +2,8 @@
 
 **Your library. Your home screen.** · Public beta v0.2.0
 
+[Official project website](https://library.3hpm.ca/) · [Create your own catalog](https://github.com/chreid1973/nuvio-library-catalog/generate)
+
 Turn your cloud-synced Nuvio library into six home screen catalogs, hosted on your own GitHub Pages site. No coding, Docker, Cloudflare Worker, paid server or extra tracking account required.
 
 | Catalog | Default order |
@@ -54,7 +56,7 @@ Open **Settings → Pages → Build and deployment → Source**. Select **GitHub
 
 Open the **Actions** tab. If GitHub asks you to enable workflows, do so. Select **Sync and deploy library → Run workflow → main → Run workflow**. On mobile, use the sidebar icon beside All workflows if necessary.
 
-Open the new run and check that both **build** and **deploy** finish successfully. The deployment link opens your personal installation page. Alternatively, open Settings → Pages to find your site URL.
+Open the new run and check that both **build** and **deploy** finish successfully. The deployment link opens your personal installation page in your own repository. The official 3HPM repository instead opens the public project homepage; its installer is at /install.html. Alternatively, open Settings → Pages to find your site URL.
 
 ### 6. Install in Nuvio
 
