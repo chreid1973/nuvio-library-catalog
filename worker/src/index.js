@@ -26,7 +26,7 @@ class ApiError extends Error{constructor(status){super('Upstream request failed'
 async function api(path,body,access){
   const headers={'apikey':KEY,'Content-Type':'application/json'};
   if(access)headers.Authorization='Bearer '+access;
-  const r=await fetch(BASE+path,{method:'POST',headers,body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(15000)});
+  const r=await fetch(BASE+path,{method:'POST',headers,body:JSON.stringify(body),redirect:'manual',signal:AbortSignal.timeout(15000)});
   if(!r.ok)throw new ApiError(r.status);
   return r.json();
 }
