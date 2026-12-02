@@ -43,7 +43,7 @@ def meta(row):
     if row.get('release_info'): out['releaseInfo'] = str(row['release_info'])
     return out
 
-def build(rows, root):
+def build(rows, root, repository=None):
     root = pathlib.Path(root)
     def write(path, data):
         p = root / path; p.parent.mkdir(parents=True, exist_ok=True)
@@ -75,8 +75,13 @@ def build(rows, root):
             write(f'{prefix}/skip={((len(entries)+99)//100)*100}.json',{'metas':[]}) if entries else None
     write('manifest.json',manifest)
     (root/'.nojekyll').touch()
-    (root/'index.html').write_text((pathlib.Path(__file__).resolve().parent/'site'/'index.html').read_text(encoding='utf-8'), encoding='utf-8')
-    (root/'about.html').write_text((pathlib.Path(__file__).resolve().parent/'site'/'about.html').read_text(encoding='utf-8'), encoding='utf-8')
+    site = pathlib.Path(__file__).resolve().parent / 'site'
+    installer = (site / 'index.html').read_text(encoding='utf-8')
+    project = (site / 'about.html').read_text(encoding='utf-8')
+    official = (repository if repository is not None else os.getenv('GITHUB_REPOSITORY', '')).casefold() == 'chreid1973/nuvio-library-catalog'
+    (root / 'install.html').write_text(installer, encoding='utf-8')
+    (root / 'about.html').write_text(project, encoding='utf-8')
+    (root / 'index.html').write_text(project if official else installer, encoding='utf-8')
     print(f'Generated {len(items)} unique supported titles; {len(rows)-len(items)} duplicate or unsupported entries omitted.')
 
 if __name__ == '__main__': build(pull(), 'public')
