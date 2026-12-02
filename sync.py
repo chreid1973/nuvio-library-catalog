@@ -18,6 +18,8 @@ def pull():
         raise RuntimeError('Set PUBLIC_LIBRARY=yes only if you accept public catalog hosting.')
     profile = int(os.getenv('NUVIO_PROFILE_ID') or '1')
     if not 1 <= profile <= 6: raise ValueError('Profile must be 1–6')
+    if not os.getenv('NUVIO_EMAIL') or not os.getenv('NUVIO_PASSWORD'):
+        raise RuntimeError('Set NUVIO_EMAIL and NUVIO_PASSWORD in repository Actions secrets.')
     token = post('/auth/v1/token?grant_type=password', {'email': os.environ['NUVIO_EMAIL'], 'password': os.environ['NUVIO_PASSWORD']})['access_token']
     rows = []
     for offset in range(0, 100000, 500):
@@ -46,7 +48,7 @@ def build(rows, root):
     def write(path, data):
         p = root / path; p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
-    sort = os.getenv('CATALOG_SORT') or 'recent'
+    sort = os.getenv('CATALOG_SORT') or 'title'
     if sort not in ('recent','oldest','title','release'): raise ValueError('Invalid CATALOG_SORT')
     ordered = sorted(rows, key=lambda r: r.get('added_at') or 0, reverse=True)
     seen = set(); items = []
@@ -54,7 +56,7 @@ def build(rows, root):
         m = meta(row)
         if m and (m['type'], m['id']) not in seen:
             seen.add((m['type'], m['id'])); items.append(m)
-    manifest = {'id':'ca.3hpm.nuvio.library', 'version':'0.1.1', 'name':'Nuvio Library by 3HPM', 'description':'Personal saved movies and series, refreshed by GitHub Actions.', 'resources':['catalog'], 'types':['movie','series'], 'catalogs':[]}
+    manifest = {'id':'ca.3hpm.nuvio.library', 'version':'0.2.0', 'name':'Nuvio Library by 3HPM', 'description':'Personal saved movies and series, refreshed by GitHub Actions.', 'resources':['catalog'], 'types':['movie','series'], 'catalogs':[]}
     for kind, label in [('movie','Movies'),('series','Series')]:
         recent = [m for m in items if m['type']==kind]
         main = list(recent)
@@ -73,7 +75,7 @@ def build(rows, root):
             write(f'{prefix}/skip={((len(entries)+99)//100)*100}.json',{'metas':[]}) if entries else None
     write('manifest.json',manifest)
     (root/'.nojekyll').touch()
-    (root/'index.html').write_text('''<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nuvio Library by 3HPM</title><style>body{font:18px system-ui;background:#151515;color:#eee;max-width:680px;margin:60px auto;padding:24px}input{width:100%;padding:12px;box-sizing:border-box}button{padding:12px;margin-top:12px}</style><h1>Nuvio Library by 3HPM</h1><p>Copy this manifest URL into Nuvio's add-on installer.</p><input id="url" readonly><button id="copy">Copy manifest URL</button><p>This catalog is public. No account credentials are served.</p><script>document.getElementById('url').value=new URL('manifest.json',location.href).href;document.getElementById('copy').onclick=()=>navigator.clipboard.writeText(document.getElementById('url').value);</script>''',encoding='utf-8')
+    (root/'index.html').write_text((pathlib.Path(__file__).resolve().parent/'site'/'index.html').read_text(encoding='utf-8'), encoding='utf-8')
     print(f'Generated {len(items)} unique supported titles; {len(rows)-len(items)} duplicate or unsupported entries omitted.')
 
 if __name__ == '__main__': build(pull(), 'public')
