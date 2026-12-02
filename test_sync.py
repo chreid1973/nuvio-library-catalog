@@ -1,5 +1,6 @@
 import tempfile, unittest, json
 from pathlib import Path
+from unittest.mock import patch
 from sync import build
 
 class TestCatalog(unittest.TestCase):
@@ -7,7 +8,8 @@ class TestCatalog(unittest.TestCase):
         rows = [{'content_id':f'tmdb:{i}', 'content_type':'movie','name':f'Title {i}','added_at':i,'addon_base_url':'https://private.example/token','poster':'https://private.example/token'} for i in range(205)]
         rows += [rows[0], {'content_id':'tt12345','content_type':'series','name':'Series'}, {'content_id':'private:token','content_type':'movie','name':'Private'}]
         with tempfile.TemporaryDirectory() as d:
-            build(rows,d)
+            with patch.dict('os.environ', {'CATALOG_SORT':'recent'}):
+                build(rows,d)
             p=Path(d)
             read=lambda f:json.loads((p/f).read_text())
             self.assertEqual(len(read('manifest.json')['catalogs']),6)
@@ -26,3 +28,18 @@ class TestCatalog(unittest.TestCase):
         self.assertEqual(meta(dict(row, poster='https://private.example/secret'))['poster'], meta(row)['poster'])
         self.assertEqual(meta(dict(row, poster='https://m.media-amazon.com/images/M/example.jpg'))['poster'], 'https://m.media-amazon.com/images/M/example.jpg')
         self.assertNotIn('poster', meta(dict(row, content_id='tmdb:123', poster='https://image.tmdb.org/t/p/w500/a.jpg?key=secret')))
+
+    def test_default_alphabetical_and_recent_independent(self):
+        rows = [
+            {'content_id':'tt1','content_type':'movie','name':'Zebra','added_at':3},
+            {'content_id':'tt2','content_type':'movie','name':'apple','added_at':1},
+            {'content_id':'tt3','content_type':'series','name':'Zoo','added_at':3},
+            {'content_id':'tt4','content_type':'series','name':'A Show','added_at':1}
+        ]
+        with tempfile.TemporaryDirectory() as d, patch.dict('os.environ', {'CATALOG_SORT':''}):
+            build(rows,d)
+            for kind, first, newest in [('movie','tt2','tt1'),('series','tt4','tt3')]:
+                read=lambda name: json.loads((Path(d)/f'catalog/{kind}/{name}.json').read_text())['metas']
+                self.assertEqual(read('library')[0]['id'],first)
+                self.assertEqual(read('recent')[0]['id'],newest)
+            self.assertIn('Copy manifest URL',(Path(d)/'index.html').read_text())
