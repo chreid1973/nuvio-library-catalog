@@ -7,7 +7,7 @@ const encoder=new TextEncoder(), decoder=new TextDecoder();
 const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
 const token=()=>hex(crypto.getRandomValues(new Uint8Array(32)));
 const digest=async s=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(s))));
-const b64=b=>btoa(String.fromCharCode(...b));
+const b64=b=>{let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s);};
 const un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function key(env){
   const raw=un64(env.SESSION_KEY||'');
@@ -92,13 +92,13 @@ export class LibrarySession {
       if(!state)return json({error:'Unknown or expired installation'},404);
       if(action==='/delete'){
         if(await digest(req.headers.get('Authorization')||'')!==state.manageHash)return json({error:'Invalid management key'},403);
-        await this.ctx.storage.deleteAlarm();await this.ctx.storage.deleteAll();return json({ok:true});
+        this.memoryCache=null;await this.ctx.storage.deleteAlarm();await this.ctx.storage.deleteAll();return json({ok:true});
       }
       if(action==='/manifest')return json(manifest(state.p,instance));
       if(action!=='/catalog')return json({error:'Not found'},404);
       const k=u.searchParams.get('key'),skip=Number(u.searchParams.get('skip')||0);
       if(!state.p.selected.includes(k)||!Number.isSafeInteger(skip)||skip<0)return json({error:'Invalid catalog'},400);
-      let cached=await this.ctx.storage.get('cache');
+      let cached=this.memoryCache||await this.ctx.storage.get('cache');
       if(!cached||Date.now()-cached.time>=CACHE_MS){
         let s=await open(this.env,state.session,instance);
         const refresh=async()=>{s=session(await api('/auth/v1/token?grant_type=refresh_token',{refresh_token:s.refresh}));state.session=await seal(this.env,s,instance);await this.ctx.storage.put('state',state);};
@@ -115,7 +115,10 @@ export class LibrarySession {
         }
         const data=makeCatalogs(rows,state.p);
         cached={time:Date.now(),encrypted:await seal(this.env,data,instance)};
-        await this.ctx.storage.put('cache',cached);
+        // SQLite-backed Durable Object values have a size limit. Keep larger snapshots in memory only.
+        this.memoryCache=cached;
+        if(cached.encrypted.ct.length<120000)await this.ctx.storage.put('cache',cached);
+        else await this.ctx.storage.delete('cache');
         await this.ctx.storage.setAlarm(Date.now()+30*86400000);
       }
       const data=await open(this.env,cached.encrypted,instance);
@@ -125,7 +128,7 @@ export class LibrarySession {
       return json({error:'Library unavailable. Reconfigure if your session has expired.'},502);
     }
   }
-  async alarm(){await this.ctx.storage.deleteAll();}
+  async alarm(){this.memoryCache=null;await this.ctx.storage.deleteAll();}
 }
 export default {
  async fetch(req,env){
