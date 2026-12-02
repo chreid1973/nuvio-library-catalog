@@ -44,6 +44,11 @@ class TestCatalog(unittest.TestCase):
                 self.assertEqual(read('recent')[0]['id'],newest)
             self.assertIn('Copy manifest URL',(Path(d)/'index.html').read_text())
 
+    def test_leading_articles(self):
+        from sync import title_key
+        titles = ['The Godfather', 'Zebra', 'An Education', 'A Beautiful Day', 'The Accountant', 'Theatre', 'Alien', 'A']
+        self.assertEqual(sorted(titles, key=title_key), ['A', 'The Accountant', 'Alien', 'A Beautiful Day', 'An Education', 'The Godfather', 'Theatre', 'Zebra'])
+
     def test_official_and_template_homepages(self):
         for repo, official in [('chreid1973/nuvio-library-catalog', True), ('another-user/nuvio-library-catalog', False)]:
             with self.subTest(repo=repo), tempfile.TemporaryDirectory() as d:
@@ -51,5 +56,5 @@ class TestCatalog(unittest.TestCase):
                 p = Path(d)
                 self.assertEqual((p/'index.html').read_text(), (p/('about.html' if official else 'install.html')).read_text())
                 self.assertIn('Copy manifest URL', (p/'install.html').read_text())
-                self.assertIn('Create your own catalog', (p/'about.html').read_text())
+                self.assertIn('Self-Hosted Install', (p/'about.html').read_text())
                 self.assertEqual(len(json.loads((p/'manifest.json').read_text())['catalogs']), 6)
