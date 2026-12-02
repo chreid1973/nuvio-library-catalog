@@ -35,6 +35,9 @@ def meta(row):
     poster = row.get('poster')
     # Reconstruct only recognized public image paths; never publish private addon URLs.
     if isinstance(poster, str) and re.fullmatch(r'https://image\.tmdb\.org/t/p/[a-zA-Z0-9_]+/[a-zA-Z0-9_.-]+', poster): out['poster'] = poster
+    elif isinstance(poster, str) and re.fullmatch(r'https://images\.metahub\.space/poster/(?:small|medium|large)/tt\d+/img', poster): out['poster'] = poster
+    elif isinstance(poster, str) and re.fullmatch(r'https://m\.media-amazon\.com/images/M/[a-zA-Z0-9_.@-]+', poster): out['poster'] = poster
+    elif ident.startswith('tt'): out['poster'] = f'https://images.metahub.space/poster/medium/{ident}/img'
     if row.get('release_info'): out['releaseInfo'] = str(row['release_info'])
     return out
 
@@ -51,7 +54,7 @@ def build(rows, root):
         m = meta(row)
         if m and (m['type'], m['id']) not in seen:
             seen.add((m['type'], m['id'])); items.append(m)
-    manifest = {'id':'ca.3hpm.nuvio.library', 'version':'0.1.0', 'name':'Nuvio Library by 3HPM', 'description':'Personal saved movies and series, refreshed by GitHub Actions.', 'resources':['catalog'], 'types':['movie','series'], 'catalogs':[]}
+    manifest = {'id':'ca.3hpm.nuvio.library', 'version':'0.1.1', 'name':'Nuvio Library by 3HPM', 'description':'Personal saved movies and series, refreshed by GitHub Actions.', 'resources':['catalog'], 'types':['movie','series'], 'catalogs':[]}
     for kind, label in [('movie','Movies'),('series','Series')]:
         recent = [m for m in items if m['type']==kind]
         main = list(recent)
