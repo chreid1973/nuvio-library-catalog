@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['site/about.html', 'catalog-preview.webp', '.github/workflows/sync.yml']
+    paths: ['site/about.html', 'site/quick-install.html', 'catalog-preview.webp', '.github/workflows/sync.yml']
   schedule:
     - cron: '17 * * * *'
 permissions:
@@ -39,6 +39,7 @@ jobs:
           mkdir -p public
           cp site/about.html public/index.html
           cp site/about.html public/about.html
+          cp site/quick-install.html public/quick-install.html
           if [ -f catalog-preview.webp ]; then cp catalog-preview.webp public/catalog-preview.webp; fi
           touch public/.nojekyll
       - uses: actions/configure-pages@v5
