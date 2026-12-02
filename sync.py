@@ -1,7 +1,7 @@
 import json, os, pathlib, random, re, urllib.request
 
-BASE = 'https://dpyhjjcoabcglfmgecug.supabase.co'
-KEY = 'sb_publishable_zcNkgqGJjBtj8GoRlMvl9A_zkdmXhf5'
+BASE = 'https://api.nuvio.tv'
+KEY = 'sb_publishable_1Clq8rlTVACkdcZuqr6_AD__xUUC_EN'
 PAGE = 100
 
 def post(path, body, token=None):
