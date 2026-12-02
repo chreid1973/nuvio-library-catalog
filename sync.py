@@ -76,6 +76,7 @@ def build(rows, root):
     write('manifest.json',manifest)
     (root/'.nojekyll').touch()
     (root/'index.html').write_text((pathlib.Path(__file__).resolve().parent/'site'/'index.html').read_text(encoding='utf-8'), encoding='utf-8')
+    (root/'about.html').write_text((pathlib.Path(__file__).resolve().parent/'site'/'about.html').read_text(encoding='utf-8'), encoding='utf-8')
     print(f'Generated {len(items)} unique supported titles; {len(rows)-len(items)} duplicate or unsupported entries omitted.')
 
 if __name__ == '__main__': build(pull(), 'public')
