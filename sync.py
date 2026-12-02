@@ -29,6 +29,10 @@ def pull():
         if len(batch) < 500: return rows
     raise RuntimeError('Pagination safety limit reached')
 
+def title_key(name):
+    full = name.strip().casefold()
+    return (re.sub(r'^(?:the|an|a)\s+', '', full) or full, full)
+
 def meta(row):
     ident = row.get('content_id', '')
     if not isinstance(ident, str) or not re.fullmatch(r'(?:tt\d+|tmdb:\d+)', ident): return None
@@ -61,7 +65,7 @@ def build(rows, root, repository=None):
         recent = [m for m in items if m['type']==kind]
         main = list(recent)
         if sort == 'oldest': main.reverse()
-        if sort == 'title': main.sort(key=lambda m:m['name'].casefold())
+        if sort == 'title': main.sort(key=lambda m:title_key(m['name']))
         if sort == 'release': main.sort(key=lambda m:m.get('releaseInfo',''), reverse=True)
         shuffled = list(recent); random.shuffle(shuffled)
         for ident, name, entries in [('library','My '+label,main),('recent','Recently Added '+label,recent[:100]),('random','Random '+label,shuffled)]:
