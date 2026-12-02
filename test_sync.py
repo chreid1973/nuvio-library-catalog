@@ -18,3 +18,11 @@ class TestCatalog(unittest.TestCase):
             self.assertEqual(read('catalog/movie/library/skip=300.json')['metas'],[])
             self.assertNotIn('private.example',str(first))
             self.assertEqual(len(read('catalog/series/library.json')['metas']),1)
+
+    def test_poster_sources(self):
+        from sync import meta
+        row = {'content_id':'tt12345','content_type':'movie','name':'Example'}
+        self.assertEqual(meta(row)['poster'], 'https://images.metahub.space/poster/medium/tt12345/img')
+        self.assertEqual(meta(dict(row, poster='https://private.example/secret'))['poster'], meta(row)['poster'])
+        self.assertEqual(meta(dict(row, poster='https://m.media-amazon.com/images/M/example.jpg'))['poster'], 'https://m.media-amazon.com/images/M/example.jpg')
+        self.assertNotIn('poster', meta(dict(row, content_id='tmdb:123', poster='https://image.tmdb.org/t/p/w500/a.jpg?key=secret')))
