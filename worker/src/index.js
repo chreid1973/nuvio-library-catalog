@@ -16,7 +16,11 @@ export class RegistrationLimit {
   constructor(ctx){this.ctx=ctx;}
   async fetch(req){
     if(req.method!=='POST')return new Response(null,{status:405});
-    const {limit}=await req.json();
+    const {limit,event}=await req.json();
+    if(new URL(req.url).pathname==='/stats'){
+      if(!['created','deleted'].includes(event))return new Response(null,{status:400});
+      await this.ctx.storage.transaction(async txn=>{const totals=await txn.get('totals')||{created:0,deleted:0};totals[event]++;await txn.put('totals',totals);});return new Response(null,{status:204});
+    }
     if(![LIMIT_ATTEMPTS,GLOBAL_LIMIT].includes(limit))return new Response(null,{status:400});
     const now=Date.now();
     const allowed=await this.ctx.storage.transaction(async txn=>{
@@ -180,16 +184,24 @@ export class LibrarySession {
   }
   async alarm(){this.memoryCache=null;await this.ctx.storage.deleteAll();}
 }
+function registrationMode(env){return env.REGISTRATION_ENABLED==='no'?'closed':env.REGISTRATION_MODE==='public'?(env.TURNSTILE_SITE_KEY&&env.TURNSTILE_SECRET_KEY?'public':'closed'):env.BETA_CODE?'invite':'closed';}
+async function verifyHuman(env,response){
+ if(typeof response!=='string'||!response||response.length>2048)return false;
+ const r=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({secret:env.TURNSTILE_SECRET_KEY,response}),redirect:'manual',signal:AbortSignal.timeout(10000)});
+ if(!r.ok)throw Error('Verification unavailable');const v=await r.json();return v.success===true&&v.hostname==='library.3hpm.ca'&&v.action==='register';
+}
+async function countEvent(env,event){try{await env.REGISTRATION_LIMITS.get(env.REGISTRATION_LIMITS.idFromName('aggregate-v1')).fetch('https://limit/stats',{method:'POST',body:JSON.stringify({event})});}catch{}}
 export default {
  async fetch(req,env){
   const u=new URL(req.url),origin=req.headers.get('Origin');
   if(req.method==='OPTIONS')return json({},200,origin===ORIGIN?ORIGIN:'*');
-  if(u.pathname==='/health'&&req.method==='GET')return json({ok:true,beta:env.HOSTED_ENABLED==='yes'});
+  if(u.pathname==='/health'&&req.method==='GET')return json({ok:true,beta:env.HOSTED_ENABLED==='yes',registration:env.HOSTED_ENABLED==='yes'?registrationMode(env):'closed',siteKey:registrationMode(env)==='public'?env.TURNSTILE_SITE_KEY:undefined});
   if(env.HOSTED_ENABLED!=='yes')return json({error:'Hosted beta not enabled'},503);
   if(u.pathname==='/configure'&&req.method==='POST'){
     if(origin!==ORIGIN)return json({error:'Forbidden origin'},403);
-    // Require a private tester code until public abuse protection and authentication are validated.
-    if(!env.BETA_CODE||!env.SESSION_KEY||!env.REGISTRATION_LIMITS)return json({error:'Beta unavailable'},503,ORIGIN);
+    const mode=registrationMode(env);
+    if(mode==='closed')return json({error:'New registrations are temporarily paused. Existing installations remain available.'},503,ORIGIN);
+    if(!env.SESSION_KEY||!env.REGISTRATION_LIMITS)return json({error:'Beta unavailable'},503,ORIGIN);
     // Cloudflare supplies this header at the public edge. Never accept a client-provided fallback.
     const ip=req.headers.get('CF-Connecting-IP');
     if(!ip)return json({error:'Registration unavailable'},503,ORIGIN);
@@ -198,7 +210,8 @@ export default {
     }catch{return json({error:'Registration temporarily unavailable'},503,ORIGIN);}
     if(!req.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'JSON required'},415,ORIGIN);
     let b;try{const raw=await req.text();if(raw.length>8192)return json({error:'Request too large'},413,ORIGIN);b=JSON.parse(raw);}catch{return json({error:'Invalid request'},400,ORIGIN);}
-    if(typeof b.betaCode!=='string'||await digest(b.betaCode)!==await digest(env.BETA_CODE))return json({error:'Invalid beta invitation'},403,ORIGIN);
+    if(mode==='invite'&&(typeof b.betaCode!=='string'||await digest(b.betaCode)!==await digest(env.BETA_CODE)))return json({error:'Invalid beta invitation'},403,ORIGIN);
+    if(mode==='public'){try{if(!await verifyHuman(env,b.turnstileToken))return json({error:'Human verification failed. Please try again.'},403,ORIGIN);}catch{return json({error:'Human verification temporarily unavailable'},503,ORIGIN);}}
     if(typeof b.email!=='string'||typeof b.password!=='string'||!b.email||!b.password||b.email.length>320||b.password.length>1024||b.consent!==true)return json({error:'Complete required fields'},400,ORIGIN);
     try{prefs(b);}catch{return json({error:'Invalid preferences'},400,ORIGIN);}
     try{
@@ -207,12 +220,13 @@ export default {
     const install=token(),manage=token(),id=env.LIBRARIES.idFromName(await digest(install));
     const result=await env.LIBRARIES.get(id).fetch('https://session/init',{method:'POST',body:JSON.stringify({email:b.email,password:b.password,profile:b.profile,sort:b.sort,catalogs:b.catalogs,manageHash:await digest('Bearer '+manage)})});
     if(!result.ok)return json(await result.json(),result.status,ORIGIN);
+    await countEvent(env,'created');
     return json({manifest:'https://library-api.3hpm.ca/a/'+install+'/manifest.json',managementKey:manage},200,ORIGIN);
   }
   const m=u.pathname.match(/^\/a\/([a-f0-9]{64})\/(manifest\.json|delete|catalog\/(movie|series)\/(library|recent|random)(?:\/skip=(\d+))?\.json)$/);
   if(!m)return json({error:'Not found'},404);
   const stub=env.LIBRARIES.get(env.LIBRARIES.idFromName(await digest(m[1])));
-  if(m[2]==='delete'&&req.method==='DELETE'&&origin===ORIGIN)return stub.fetch('https://session/delete',{method:'DELETE',headers:{Authorization:req.headers.get('Authorization')||''}});
+  if(m[2]==='delete'&&req.method==='DELETE'&&origin===ORIGIN){const r=await stub.fetch('https://session/delete',{method:'DELETE',headers:{Authorization:req.headers.get('Authorization')||''}});if(r.ok)await countEvent(env,'deleted');return r;}
   if(req.method!=='GET'||m[2]==='delete')return json({error:'Method not allowed'},405);
   return stub.fetch(m[2]==='manifest.json'?'https://session/manifest':'https://session/catalog?key='+m[3]+'/'+m[4]+'&skip='+(m[5]||0));
  }
