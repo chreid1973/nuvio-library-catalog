@@ -18,17 +18,30 @@ export class RegistrationLimit {
     if(req.method!=='POST')return new Response(null,{status:405});
     const {limit}=await req.json();
     if(![LIMIT_ATTEMPTS,GLOBAL_LIMIT].includes(limit))return new Response(null,{status:400});
-    const now=Date.now(),window=Math.floor(now/LIMIT_WINDOW);
+    const now=Date.now();
     const allowed=await this.ctx.storage.transaction(async txn=>{
-      const old=await txn.get('count');
-      const n=old?.window===window?old.n:0;
-      if(n>=limit)return false;
-      await txn.put('count',{window,n:n+1});return true;
+      const saved=await txn.get('attempts');
+      // Preserve recent fixed-window counts conservatively during the upgrade.
+      const legacy=await txn.get('count');
+      const previous=Array.isArray(saved)?saved:(legacy&&legacy.window*LIMIT_WINDOW+LIMIT_WINDOW>now-LIMIT_WINDOW?Array(Math.min(limit,legacy.n)).fill(Math.min(now,legacy.window*LIMIT_WINDOW+LIMIT_WINDOW)):[]);
+      const attempts=previous.filter(t=>Number.isFinite(t)&&t>now-LIMIT_WINDOW);
+      if(attempts.length>=limit)return false;
+      attempts.push(now);
+      await txn.put('attempts',attempts);
+      await txn.delete('count');
+      await txn.setAlarm(now+LIMIT_WINDOW+1000);
+      return true;
     });
-    await this.ctx.storage.setAlarm((window+2)*LIMIT_WINDOW);
     return new Response(null,{status:allowed?204:429});
   }
-  async alarm(){await this.ctx.storage.deleteAll();}
+  async alarm(){
+    await this.ctx.storage.transaction(async txn=>{
+      const now=Date.now(),saved=await txn.get('attempts');
+      const active=(Array.isArray(saved)?saved:[]).filter(t=>t>now-LIMIT_WINDOW);
+      if(active.length){await txn.put('attempts',active);await txn.setAlarm(Math.max(...active)+LIMIT_WINDOW+1000);}
+      else{await txn.delete('attempts');await txn.delete('count');}
+    });
+  }
 }
 const kinds=['movie','series'], ids=['library','recent','random'];
 const encoder=new TextEncoder(), decoder=new TextDecoder();
