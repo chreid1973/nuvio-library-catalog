@@ -2,9 +2,12 @@ name = "nuvio-library-api"
 main = "src/index.js"
 compatibility_date = "2026-06-01"
 workers_dev = false
+keep_vars = true
 
 [vars]
 HOSTED_ENABLED = "yes"
+REGISTRATION_ENABLED = "yes"
+REGISTRATION_MODE = "invite"
 
 [[durable_objects.bindings]]
 name = "LIBRARIES"
