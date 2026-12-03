@@ -1,6 +1,6 @@
 # Nuvio Library Catalog by 3HPM
 
-**Your library. Your home screen.** · v0.3.0 · Hosted private beta / self-hosted public beta
+**Your library. Your home screen.** · v0.3.0 · Public beta
 
 [Official project website](https://library.3hpm.ca/) · [Quick Install](https://library.3hpm.ca/quick-install.html) · [Self-Hosted Install](https://github.com/chreid1973/nuvio-library-catalog/generate)
 
@@ -16,7 +16,7 @@ Turn your cloud-synced Nuvio library into six home screen catalogs. Choose the h
 
 | Feature | Quick Install (hosted) | Self-Hosted (GitHub Pages) |
 | --- | --- | --- |
-| Availability | Invitation-only beta | Open to everyone |
+| Availability | Public beta, subject to availability | Open to everyone |
 | GitHub account | Not required | Required |
 | Refresh | On demand, five-minute Worker cache | Hourly, best effort |
 | Catalog selection | Choose individual catalogs | All six |
@@ -26,13 +26,13 @@ Turn your cloud-synced Nuvio library into six home screen catalogs. Choose the h
 
 Both methods have been installed successfully on Nuvio Mobile and Android TV. The latest source ignores leading English articles when sorting titles; existing self-hosted copies need the updated script.
 
-## Quick Install (hosted private beta)
+## Quick Install (hosted public beta)
 
-Open the [configuration wizard](https://library.3hpm.ca/quick-install.html). Enter your private invitation code and Nuvio email/password, select your profile, sorting and catalogs, and accept the hosted-session disclosure. Generate the manifest and copy its URL into Nuvio's add-on installer. Save the separate management key securely to delete your installation later. Do not share either value.
+Open the [configuration wizard](https://library.3hpm.ca/quick-install.html). Complete Cloudflare Turnstile human verification and enter your Nuvio email/password, select your profile, sorting and catalogs, and accept the hosted-session disclosure. Generate the manifest and copy its URL into Nuvio's add-on installer. Save the separate management key securely to delete your installation later. Do not share either value.
 
 The Worker refreshes your library on demand after its five-minute cache expires. Nuvio's own cloud sync and client caching may delay visible changes. Additions, removals and article-insensitive sorting have been demonstrated in live testing. No new manifest is needed for routine library changes.
 
-> **Hosted privacy:** Your password is forwarded over HTTPS through the 3HPM Worker to Nuvio for initial login and is not intentionally retained. Access and refresh tokens are encrypted at rest, but grant broader account access than library retrieval; the service operator controls the encryption key. Anyone with your secret manifest URL can read your catalogs. The hosted configuration page supports deletion with your management key. Deletion does not necessarily revoke upstream tokens or erase external caches. Inactive sessions are designed to expire after roughly 30 days without a successful library refresh. Automatic token renewal, deletion and abuse protection still require validation before public registration.
+> **Hosted privacy:** Your password is forwarded over HTTPS through the 3HPM Worker to Nuvio for initial login and is not intentionally retained. Access and refresh tokens are encrypted at rest, but grant broader account access than library retrieval; the service operator controls the encryption key. Anyone with your secret manifest URL can read your catalogs. The hosted configuration page supports deletion with your management key. Deletion does not necessarily revoke upstream tokens or erase external caches. Inactive sessions are designed to expire after roughly 30 days without a successful library refresh. Successful deletion, isolation and per-IP rate limiting have been live-tested, and extended use demonstrated authentication continuity. Public registration with Turnstile has passed an initial successful setup test. Remaining checks include token replay rejection, the global rate limit, pause/resume and upstream token rotation. Aggregate creation and deletion counters contain no account identifiers.
 
 For maintainers, see the [Worker deployment guide](worker/README.md). No Cloudflare account is required for hosted users.
 
@@ -109,7 +109,7 @@ See the [official website](https://library.3hpm.ca/) for the Collections demonst
 
 ## Troubleshooting
 
-**Hosted setup fails:** Confirm the invitation code and Nuvio email/password login. Use the stage-specific error message to report the issue, without sharing credentials, manifest URLs or management keys.
+**Hosted setup fails:** Confirm that registration is open, Turnstile succeeds and your Nuvio email/password login works. If verification fails, reload and try again. Use the stage-specific error message to report the issue, without sharing credentials, manifest URLs or management keys.
 
 **Hosted changes not showing:** Allow the five-minute Worker cache to expire and reopen Nuvio. Client caching and cloud synchronization can delay changes.
 
@@ -127,7 +127,7 @@ See the [official website](https://library.3hpm.ca/) for the Collections demonst
 
 ## Beta limitations
 
-Live installation and poster rendering have been demonstrated on Mobile and Android TV. Hosted signup is invitation-only; token renewal, deletion and public abuse protection remain outstanding tests. Not every profile, ID format, device, pagination pattern or authentication method has been tested. This add-on provides catalogs only; your existing add-ons supply metadata and streams. For the GitHub Pages method, failed syncs do not replace the last successful site. Successful empty libraries publish empty rows. Removing a Pages deployment does not guarantee removal of external copies or caches.
+Live installation and poster rendering have been demonstrated on Mobile and Android TV. Hosted public beta has passed initial successful registration testing; additional security, load and authentication renewal validation remains outstanding. Registration may be paused without disabling existing installations. Not every profile, ID format, device, pagination pattern or authentication method has been tested. This add-on provides catalogs only; your existing add-ons supply metadata and streams. For the GitHub Pages method, failed syncs do not replace the last successful site. Successful empty libraries publish empty rows. Removing a Pages deployment does not guarantee removal of external copies or caches.
 
 ## References and credits
 
