@@ -15,6 +15,7 @@ async function allowRegistration(env,key,limit){
 export class RegistrationLimit {
   constructor(ctx){this.ctx=ctx;}
   async fetch(req){
+    if(req.method==='GET'&&new URL(req.url).pathname==='/stats')return json(await this.ctx.storage.get('totals')||{created:0,deleted:0});
     if(req.method!=='POST')return new Response(null,{status:405});
     const {limit,event}=await req.json();
     if(new URL(req.url).pathname==='/stats'){
@@ -196,6 +197,10 @@ export default {
   const u=new URL(req.url),origin=req.headers.get('Origin');
   if(req.method==='OPTIONS')return json({},200,origin===ORIGIN?ORIGIN:'*');
   if(u.pathname==='/health'&&req.method==='GET')return json({ok:true,beta:env.HOSTED_ENABLED==='yes',registration:env.HOSTED_ENABLED==='yes'?registrationMode(env):'closed',siteKey:registrationMode(env)==='public'?env.TURNSTILE_SITE_KEY:undefined});
+  if(u.pathname==='/admin/stats'&&req.method==='GET'){
+    if(!env.STATS_KEY||await digest(req.headers.get('Authorization')||'')!==await digest('Bearer '+env.STATS_KEY))return json({error:'Not found'},404);
+    try{return await env.REGISTRATION_LIMITS.get(env.REGISTRATION_LIMITS.idFromName('aggregate-v1')).fetch('https://limit/stats');}catch{return json({error:'Statistics unavailable'},503);}
+  }
   if(env.HOSTED_ENABLED!=='yes')return json({error:'Hosted beta not enabled'},503);
   if(u.pathname==='/configure'&&req.method==='POST'){
     if(origin!==ORIGIN)return json({error:'Forbidden origin'},403);
