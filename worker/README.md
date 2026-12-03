@@ -28,3 +28,9 @@ Create a separate temporary installation with your own account and one catalog. 
 ## Rate-limit smoke test
 
 During private testing, submit six configuration attempts with an intentionally incorrect invitation code within any 60-second period from one network. The first five should return HTTP 403 and the sixth HTTP 429, assuming no earlier requests during the preceding 60 seconds. No Nuvio login should occur. Wait at least 60 seconds after the last accepted attempt before normal registration. Do not use real credentials for this negative test.
+
+## Public beta rollout
+
+Create a managed Cloudflare Turnstile widget restricted to library.3hpm.ca (no pre-clearance). Store its public site key as TURNSTILE_SITE_KEY and its secret key as TURNSTILE_SECRET_KEY (Secret). The Worker validates the token using Siteverify and checks hostname and action (register). Keep REGISTRATION_MODE=invite until both keys are configured and the new site is deployed. Change REGISTRATION_MODE to public to test without an invitation; set REGISTRATION_ENABLED=no to pause registrations without affecting manifests or catalog reads. Set invite to roll back. Wrangler configuration defaults to invite; verify the live variables after every deployment. Do not remove BETA_CODE during rollout. Test missing/invalid/replayed Turnstile tokens, normal registration, rate limit release and incorrect deletion key rejection before announcing public availability. Confirm Nuvio permits this hosted use and review platform quotas and retention.
+
+Aggregate creation and explicit deletion counts start with this release, are best-effort, and do not represent unique or active users. Configure optional STATS_KEY as a separate random Secret. To read totals, send GET /admin/stats with Authorization: Bearer followed by that secret. Never place secrets in URLs. Counts do not store identifiers; automatic expiry and historical installations are not included.
