@@ -2,6 +2,34 @@ const BASE='https://api.nuvio.tv';
 const KEY='sb_publishable_1Clq8rlTVACkdcZuqr6_AD__xUUC_EN';
 const ORIGIN='https://library.3hpm.ca';
 const CACHE_MS=300000;
+const LIMIT_WINDOW=60000;
+const LIMIT_ATTEMPTS=5;
+const GLOBAL_LIMIT=30;
+async function allowRegistration(env,key,limit){
+  const id=env.REGISTRATION_LIMITS.idFromName(key);
+  const r=await env.REGISTRATION_LIMITS.get(id).fetch('https://limit/check',{method:'POST',body:JSON.stringify({limit})});
+  if(r.status===429)return false;
+  if(!r.ok)throw new Error('Limiter unavailable');
+  return true;
+}
+export class RegistrationLimit {
+  constructor(ctx){this.ctx=ctx;}
+  async fetch(req){
+    if(req.method!=='POST')return new Response(null,{status:405});
+    const {limit}=await req.json();
+    if(![LIMIT_ATTEMPTS,GLOBAL_LIMIT].includes(limit))return new Response(null,{status:400});
+    const now=Date.now(),window=Math.floor(now/LIMIT_WINDOW);
+    const allowed=await this.ctx.storage.transaction(async txn=>{
+      const old=await txn.get('count');
+      const n=old?.window===window?old.n:0;
+      if(n>=limit)return false;
+      await txn.put('count',{window,n:n+1});return true;
+    });
+    await this.ctx.storage.setAlarm((window+2)*LIMIT_WINDOW);
+    return new Response(null,{status:allowed?204:429});
+  }
+  async alarm(){await this.ctx.storage.deleteAll();}
+}
 const kinds=['movie','series'], ids=['library','recent','random'];
 const encoder=new TextEncoder(), decoder=new TextDecoder();
 const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
@@ -148,12 +176,21 @@ export default {
   if(u.pathname==='/configure'&&req.method==='POST'){
     if(origin!==ORIGIN)return json({error:'Forbidden origin'},403);
     // Require a private tester code until public abuse protection and authentication are validated.
-    if(!env.BETA_CODE||!env.SESSION_KEY)return json({error:'Beta unavailable'},503,ORIGIN);
+    if(!env.BETA_CODE||!env.SESSION_KEY||!env.REGISTRATION_LIMITS)return json({error:'Beta unavailable'},503,ORIGIN);
+    // Cloudflare supplies this header at the public edge. Never accept a client-provided fallback.
+    const ip=req.headers.get('CF-Connecting-IP');
+    if(!ip)return json({error:'Registration unavailable'},503,ORIGIN);
+    try{
+      if(!await allowRegistration(env,'ip:'+await digest(ip),LIMIT_ATTEMPTS))return json({error:'Too many setup attempts. Try again in one minute.'},429,ORIGIN);
+    }catch{return json({error:'Registration temporarily unavailable'},503,ORIGIN);}
     if(!req.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'JSON required'},415,ORIGIN);
     let b;try{const raw=await req.text();if(raw.length>8192)return json({error:'Request too large'},413,ORIGIN);b=JSON.parse(raw);}catch{return json({error:'Invalid request'},400,ORIGIN);}
     if(typeof b.betaCode!=='string'||await digest(b.betaCode)!==await digest(env.BETA_CODE))return json({error:'Invalid beta invitation'},403,ORIGIN);
     if(typeof b.email!=='string'||typeof b.password!=='string'||!b.email||!b.password||b.email.length>320||b.password.length>1024||b.consent!==true)return json({error:'Complete required fields'},400,ORIGIN);
     try{prefs(b);}catch{return json({error:'Invalid preferences'},400,ORIGIN);}
+    try{
+      if(!await allowRegistration(env,'global',GLOBAL_LIMIT))return json({error:'Registration busy. Try again in one minute.'},429,ORIGIN);
+    }catch{return json({error:'Registration temporarily unavailable'},503,ORIGIN);}
     const install=token(),manage=token(),id=env.LIBRARIES.idFromName(await digest(install));
     const result=await env.LIBRARIES.get(id).fetch('https://session/init',{method:'POST',body:JSON.stringify({email:b.email,password:b.password,profile:b.profile,sort:b.sort,catalogs:b.catalogs,manageHash:await digest('Bearer '+manage)})});
     if(!result.ok)return json(await result.json(),result.status,ORIGIN);
