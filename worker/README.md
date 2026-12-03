@@ -19,7 +19,7 @@ The public page is served separately by GitHub Pages. No credentials should be e
 
 Passwords are forwarded for initial login and are not intentionally stored. Session tokens and cached snapshots are encrypted with AES-GCM. Secret installation URLs grant catalog access; separate management keys authorize deletion. Do not log URLs, tokens, request bodies or headers. Review Cloudflare platform logs and retention independently; encryption does not protect against the operator or a compromised runtime. Sessions are removed after about 30 days without successful refresh. Deleting a hosted installation does not revoke upstream tokens or guarantee removal of external caches.
 
-No public signup, billing or availability guarantees. Registration is limited to five attempts per IP per fixed minute and 30 validated registration attempts globally per fixed minute. Limits use a separate SQLite Durable Object, hashed IP keys and short-lived counters. Invitation codes remain required. These controls do not constitute comprehensive public abuse protection; validate the migration and limits before broader testing. The GitHub option remains unchanged.
+No public signup, billing or availability guarantees. Registration is limited to five attempts per IP per rolling 60 seconds and 30 validated registration attempts globally per rolling 60 seconds. Limits use a separate SQLite Durable Object, hashed IP keys and short-lived counters. Invitation codes remain required. These controls do not constitute comprehensive public abuse protection; validate the migration and limits before broader testing. The GitHub option remains unchanged.
 
 ## Deletion smoke test
 
@@ -27,4 +27,4 @@ Create a separate temporary installation with your own account and one catalog. 
 
 ## Rate-limit smoke test
 
-During private testing, submit six configuration attempts with an intentionally incorrect invitation code within the same minute from one network. The first five should return HTTP 403 and the sixth HTTP 429, assuming no earlier requests in that window. No Nuvio login should occur. Wait for the next minute before normal registration. Do not use real credentials for this negative test.
+During private testing, submit six configuration attempts with an intentionally incorrect invitation code within any 60-second period from one network. The first five should return HTTP 403 and the sixth HTTP 429, assuming no earlier requests during the preceding 60 seconds. No Nuvio login should occur. Wait at least 60 seconds after the last accepted attempt before normal registration. Do not use real credentials for this negative test.
